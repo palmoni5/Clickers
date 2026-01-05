@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>גמ"ח קליקרים - מערכת ניהול (Supabase)</title>
+    <!-- Supabase SDK -->
+    <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+    <!-- אייקונים -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --primary: #27ae60; 
+            --primary-dark: #219150;
+            --accent: #f39c12;
+            --error: #e74c3c;
+            --success: #2ecc71;
+            --glass: rgba(255, 255, 255, 0.95);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(-45deg, #1abc9c, #3498db, #9b59b6);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: #333;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .container { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; box-sizing: border-box; }
+        .hidden { display: none !important; }
+        .card { background: var(--glass); padding: 40px; border-radius: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); width: 100%; max-width: 450px; text-align: center; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        h1, h2, h3 { margin-bottom: 20px; color: #2c3e50; }
+        .form-group { margin-bottom: 18px; text-align: right; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; color: #546e7a; font-size: 0.9rem; }
+        input, select { width: 100%; padding: 12px; border: 2px solid #dfe6e9; border-radius: 12px; box-sizing: border-box; font-size: 1rem; transition: 0.3s; }
+        input:focus { border-color: var(--primary); outline: none; }
+
+        .btn { width: 100%; padding: 14px; background: var(--primary); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.3s; font-size: 1rem; }
+        .btn:hover { background: var(--primary-dark); transform: translateY(-2px); }
+        .btn-outline { background: transparent; border: 2px solid var(--primary); color: var(--primary); margin-top: 10px; }
+        .btn-outline:hover { background: var(--primary); color: white; }
+        .btn-danger { background: var(--error); }
+        .btn-sm { padding: 5px 10px; font-size: 0.8rem; width: auto; margin: 2px; }
+
+        #toast-container { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--error); color: white; padding: 12px 24px; border-radius: 50px; font-weight: bold; box-shadow: 0 5px 15px rgba(0,0,0,0.2); animation: slideDown 0.3s; }
+        .toast.success { background: var(--success); }
+        @keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* Dashboard & Layouts */
+        .dashboard-layout { max-width: 900px !important; }
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+        .action-card { background: white; padding: 20px; border-radius: 15px; cursor: pointer; transition: 0.3s; display: flex; flex-direction: column; align-items: center; gap: 10px; border: 1px solid #eee; }
+        .action-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); border-color: var(--primary); }
+        .action-card i { font-size: 2rem; color: var(--primary); }
+
+        .builder-layout { display: flex; width: 95%; max-width: 1200px; height: 90vh; background: white; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+        .builder-sidebar { width: 250px; background: #f8f9fa; padding: 20px; border-left: 1px solid #e9ecef; display: flex; flex-direction: column; gap: 10px; }
+        .builder-content { flex: 1; padding: 30px; background: #fff; overflow-y: auto; position: relative; }
+        .builder-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 2px solid #f1f3f5; margin-bottom: 20px; }
+        .q-card { background: #fff; border: 1px solid #e9ecef; padding: 15px; margin-bottom: 10px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; border-right: 4px solid var(--primary); transition: 0.2s; }
+
+        .data-table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 0.9rem; text-align: right; }
+        .data-table th, .data-table td { padding: 10px; border-bottom: 1px solid #eee; }
+        .data-table th { background: #f8f9fa; }
+        .status-badge { padding: 3px 8px; border-radius: 12px; font-size: 0.8rem; background: #eee; color: #555; }
+        .status-badge.admin { background: #d1fae5; color: #065f46; border: 1px solid #34d399; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 2000; display: flex; justify-content: center; align-items: center; }
+        .modal-content { background: white; padding: 30px; border-radius: 15px; width: 90%; max-width: 500px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); animation: fadeIn 0.3s; }
+        
+        .loader { border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 20px auto; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        
+        .bubbles-bg { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+        .bubble { position: absolute; background: rgba(255,255,255,0.1); border-radius: 50%; animation: rise infinite ease-in; bottom: -100px; }
+        @keyframes rise { to { transform: translateY(-120vh) rotate(360deg); opacity: 0; } }
+        .ans-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="toast-container"></div>
+    <div id="bubbles-container" class="bubbles-bg hidden"></div>
+
+    <!-- 1. Loading -->
+    <div id="view-loading" class="container">
+        <div class="card">
+            <div class="loader"></div>
+            <h3>טוען נתונים...</h3>
+            <small style="color:#777">מתחבר ל-Supabase</small>
+        </div>
+    </div>
+
+    <!-- 2. Welcome -->
+    <div id="view-welcome" class="container hidden">
+        <div class="card">
+            <i class="fas fa-database" style="font-size: 4rem; color: var(--primary); margin-bottom: 20px;"></i>
+            <h1>גמ"ח קליקרים</h1>
+            <p>ברוכים הבאים למערכת החדשה!</p>
+            <div style="margin-top: 30px;">
+                <button class="btn" onclick="switchView('view-login')">התחברות</button>
+                <button class="btn btn-outline" onclick="switchView('view-register')">הרשמה</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Login -->
+    <div id="view-login" class="container hidden">
+        <div class="card">
+            <h2>כניסה למערכת</h2>
+            <form onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label>תעודת זהות</label>
+                    <input type="text" id="login-id" required>
+                </div>
+                <div class="form-group">
+                    <label>סיסמה</label>
+                    <input type="password" id="login-pass" required>
+                </div>
+                <button type="submit" class="btn" id="btn-login-submit">היכנס</button>
+                <button type="button" class="btn btn-outline" onclick="switchView('view-welcome')">חזרה</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Register -->
+    <div id="view-register" class="container hidden">
+        <div class="card">
+            <h2>יצירת חשבון</h2>
+            <form onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>שם מלא</label>
+                    <input type="text" id="reg-name" required>
+                </div>
+                <div class="form-group">
+                    <label>תעודת זהות</label>
+                    <input type="text" id="reg-id" maxlength="9" required>
+                </div>
+                <div class="form-group">
+                    <label>טלפון</label>
+                    <input type="tel" id="reg-phone" required>
+                </div>
+                <div class="form-group">
+                    <label>אימייל</label>
+                    <input type="email" id="reg-email" required>
+                </div>
+                <div class="form-group">
+                    <label>סיסמה</label>
+                    <input type="password" id="reg-pass" minlength="6" required>
+                </div>
+                <button type="submit" class="btn" id="btn-reg-submit">הרשמה</button>
+                <button type="button" class="btn btn-outline" onclick="switchView('view-welcome')">ביטול</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Dashboard -->
+    <div id="view-dashboard" class="container hidden">
+        <div class="card dashboard-layout">
+            <div class="dashboard-header">
+                <div style="text-align: right;">
+                    <h2>היי, <span id="dash-username">...</span> 👋</h2>
+                    <small>איזור אישי</small>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: auto; padding: 8px 15px;">התנתק</button>
+            </div>
+            
+            <div style="background: #f1f9fe; padding: 20px; border-radius: 15px; margin-bottom: 20px;">
+                <span style="font-size: 3rem; font-weight: bold; color: var(--primary);" id="dash-games-count">0</span>
+                <div>משחקים שיצרתי</div>
+            </div>
+
+            <div class="action-grid">
+                <div class="action-card" onclick="switchView('view-create-game')">
+                    <i class="fas fa-plus-circle"></i>
+                    <h3>משחק חדש</h3>
+                    <p style="font-size: 0.9rem; color: #7f8c8d;">צור קליקר חדש ומלהיב</p>
+                </div>
+                 <div class="action-card" onclick="loadMyGames()">
+                    <i class="fas fa-list-alt"></i>
+                    <h3>המשחקים שלי</h3>
+                    <p style="font-size: 0.9rem; color: #7f8c8d;">צפייה ועריכה</p>
+                </div>
+                <div class="action-card" onclick="loadProfileData()">
+                    <i class="fas fa-user-cog"></i>
+                    <h3>הגדרות פרופיל</h3>
+                    <p style="font-size: 0.9rem; color: #7f8c8d;">עדכון פרטים וסיסמה</p>
+                </div>
+                <div class="action-card hidden" id="admin-btn-card" onclick="loadAdminPanel()">
+                    <i class="fas fa-shield-alt" style="color: #f39c12;"></i>
+                    <h3>ניהול מערכת</h3>
+                    <p style="font-size: 0.9rem; color: #7f8c8d;">גישה למנהלים בלבד</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Profile -->
+    <div id="view-profile" class="container hidden">
+        <div class="card">
+            <h3>עריכת פרופיל</h3>
+            <div class="form-group">
+                <label>שם מלא</label>
+                <input type="text" id="prof-name">
+            </div>
+            <div class="form-group">
+                <label>טלפון</label>
+                <input type="tel" id="prof-phone">
+            </div>
+            <div class="form-group">
+                <label>אימייל</label>
+                <input type="email" id="prof-email">
+            </div>
+            <div class="form-group">
+                <label>סיסמה חדשה (השאר ריק אם אין שינוי)</label>
+                <input type="password" id="prof-pass" placeholder="********">
+            </div>
+            <button onclick="updateProfile()" class="btn">שמור שינויים</button>
+            <button onclick="switchView('view-dashboard')" class="btn btn-outline">חזרה</button>
+        </div>
+    </div>
+
+    <!-- New View: My Games -->
+    <div id="view-my-games" class="container hidden">
+        <div class="card" style="max-width: 800px;">
+            <div class="dashboard-header">
+                <h3>המשחקים שלי</h3>
+                <button class="btn btn-outline" onclick="switchView('view-dashboard')" style="width:auto">חזרה</button>
+            </div>
+            <div id="my-games-list" class="action-grid"></div>
+        </div>
+    </div>
+
+    <!-- 7. Create Game -->
+    <div id="view-create-game" class="container hidden">
+        <div class="card">
+            <i class="fas fa-gamepad" style="font-size: 3rem; color: var(--primary); margin-bottom: 20px;"></i>
+            <h3>איך נקרא למשחק?</h3>
+            <input type="text" id="new-game-name" placeholder="לדוגמה: חידון חנוכה" style="margin-bottom: 20px;">
+            <button onclick="createNewGame()" class="btn">צור משחק</button>
+            <button onclick="switchView('view-dashboard')" class="btn btn-outline">ביטול</button>
+        </div>
+    </div>
+
+    <!-- 8. Game Builder -->
+    <div id="view-game-builder" class="container hidden">
+        <div class="builder-layout">
+            <aside class="builder-sidebar">
+                <h3 style="color: var(--primary); margin: 0;">ארגז כלים</h3>
+                <button class="btn btn-outline" onclick="goToAddQuestion('שאלה')"><i class="fas fa-question-circle"></i> שאלה רגילה</button>
+                <button class="btn btn-outline" onclick="goToAddQuestion('תמונה')"><i class="fas fa-image"></i> שאלת תמונה</button>
+                <div style="flex:1"></div>
+                <button onclick="switchView('view-dashboard')" class="btn" style="background: #95a5a6;">יציאה ושמירה</button>
+            </aside>
+            <main class="builder-content">
+                <div class="builder-header">
+                    <h2 style="margin:0;">עורך את: <span id="builder-game-name" style="color: var(--primary);">...</span></h2>
+                    <span><i class="fas fa-list"></i> <span id="q-count">0</span> שאלות</span>
+                </div>
+                <div id="questions-list"></div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 9. Add Question -->
+    <div id="view-add-question" class="container hidden" style="z-index: 2;">
+        <div class="card" style="max-width: 600px; background: rgba(255,255,255,0.9);">
+            <h3>הוספת שאלה חדשה</h3>
+            <div class="form-group">
+                <label>השאלה:</label>
+                <input type="text" id="q-text" placeholder="הקלד כאן את השאלה...">
+            </div>
+            <div id="answers-container"></div>
+            <button onclick="addAnswerField()" class="btn btn-outline" style="width: auto; margin-bottom: 15px;">+ הוסף תשובה</button>
+            <button onclick="saveQuestionToDB()" class="btn">שמור שאלה</button>
+            <button onclick="switchView('view-game-builder')" class="btn btn-outline">ביטול</button>
+        </div>
+    </div>
+
+    <!-- 10. Admin Panel -->
+    <div id="view-admin" class="container hidden">
+        <div class="card" style="max-width: 1000px;">
+            <div class="dashboard-header">
+                <h3>ניהול מערכת</h3>
+                <button class="btn btn-outline" onclick="switchView('view-dashboard')" style="width:auto">יציאה</button>
+            </div>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <button class="btn" onclick="renderAdminTable('users')" style="width:auto">משתמשים</button>
+                <button class="btn" onclick="renderAdminTable('games')" style="width:auto; background: var(--accent);">משחקים</button>
+                <button class="btn btn-success" onclick="openUserModal()" style="width:auto; background: var(--success);"><i class="fas fa-plus"></i> הוסף משתמש</button>
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="data-table">
+                    <thead id="admin-thead"></thead>
+                    <tbody id="admin-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin User Modal -->
+    <div id="admin-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <h3 id="modal-title">עריכת משתמש</h3>
+            <input type="hidden" id="admin-edit-doc-id">
+            <div class="form-group"><label>שם מלא</label><input type="text" id="admin-u-name"></div>
+            <div class="form-group"><label>ת"ז</label><input type="text" id="admin-u-id"></div>
+            <div class="form-group"><label>טלפון</label><input type="text" id="admin-u-phone"></div>
+            <div class="form-group"><label>אימייל</label><input type="text" id="admin-u-email"></div>
+            <div class="form-group"><label>סיסמה (השאר ריק כדי לא לשנות)</label><input type="text" id="admin-u-pass" placeholder="סיסמה חדשה"></div>
+            <div style="display: flex; gap: 10px; margin-top: 20px;">
+                <button class="btn" onclick="saveUserFromAdmin()">שמור</button>
+                <button class="btn btn-outline" onclick="closeAdminModal()">ביטול</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. Supabase Initialization ---
+        // אנא החלף את המשתנים כאן בפרטים האמיתיים שלך מ-Supabase Project Settings > API
+        const SUPABASE_URL = 'https://iwsugiopktxjetsitfjl.supabase.co';
+        const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml3c3VnaW9wa3R4amV0c2l0ZmpsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2MDMwODksImV4cCI6MjA4MzE3OTA4OX0.W5eNiyl6QqqNPLZ12wh7WPGGKBfiSUODF4Xbnobku20';
+        
+        // שימוש בשם משתנה ייחודי למניעת התנגשויות
+        const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = null; 
+        let currentGameName = ""; 
+        const ADMIN_ID = "214938813";
+
+        // --- 2. System Init ---
+        window.onload = async () => {
+            createBubbles();
+            
+            // בדיקת התחברות קודמת (Persistence)
+            const savedId = localStorage.getItem('activeUserId');
+            if (savedId) {
+                switchView('view-loading');
+                // ננסה לטעון, אבל אם יש שגיאה, לא נזרוק את המשתמש מיד אלא נציג שגיאה מפורטת
+                await loadUser(savedId).catch(err => {
+                    console.error(err);
+                    showToast("שגיאה בטעינת משתמש. נסה לרענן.");
+                    switchView('view-welcome');
+                });
+            } else {
+                switchView('view-welcome');
+            }
+        };
+
+        // --- 3. View Management ---
+        function switchView(viewId) {
+            document.querySelectorAll('.container').forEach(el => el.classList.add('hidden'));
+            document.getElementById(viewId).classList.remove('hidden');
+            const bubbles = document.getElementById('bubbles-container');
+            if (viewId === 'view-add-question') bubbles.classList.remove('hidden');
+            else bubbles.classList.add('hidden');
+        }
+
+        function showToast(msg, isSuccess = false) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${isSuccess ? 'success' : ''}`;
+            toast.innerText = msg;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 500); }, 3000);
+        }
+
+        // --- 4. Auth & User ---
+        async function handleRegister(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-reg-submit');
+            btn.disabled = true; btn.innerText = "מעבד...";
+
+            const userData = {
+                user_name: document.getElementById('reg-name').value.trim(),
+                id_number: document.getElementById('reg-id').value.trim(),
+                phone: document.getElementById('reg-phone').value.trim(),
+                email: document.getElementById('reg-email').value.trim().toLowerCase(),
+                password: document.getElementById('reg-pass').value.trim(),
+                created_at: new Date().toISOString()
+            };
+
+            if (userData.id_number.length !== 9 || isNaN(userData.id_number)) { 
+                btn.disabled = false; btn.innerText = "הרשמה";
+                return showToast("תעודת זהות לא תקינה"); 
+            }
+
+            try {
+                // בדיקת כפילות
+                const { data: existing, error: checkError } = await supabaseClient.from('users').select('*').eq('id_number', userData.id_number);
+                
+                if (checkError) {
+                    console.error("Check Error:", checkError);
+                    throw new Error("שגיאה בבדיקת נתונים: " + checkError.message);
+                }
+
+                if (existing && existing.length > 0) throw new Error("תעודת זהות כבר קיימת");
+
+                // הוספה
+                const { error: insertError } = await supabaseClient.from('users').insert([userData]);
+                if (insertError) throw insertError;
+
+                showToast("נרשמת בהצלחה!", true);
+                localStorage.setItem('activeUserId', userData.id_number);
+                await loadUser(userData.id_number);
+
+            } catch (err) { 
+                console.error("Register Error:", err);
+                showToast(err.message || "שגיאה בהרשמה");
+                btn.disabled = false; btn.innerText = "הרשמה";
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btn-login-submit');
+            btn.disabled = true; btn.innerText = "מתחבר...";
+
+            const id = document.getElementById('login-id').value.trim();
+            const pass = document.getElementById('login-pass').value.trim();
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('users')
+                    .select('*')
+                    .eq('id_number', id)
+                    .eq('password', pass)
+                    .single();
+
+                if (error) {
+                    console.error("Login Error:", error);
+                    throw new Error("פרטים שגויים או שגיאת התחברות");
+                }
+
+                if (!data) throw new Error("משתמש לא קיים");
+
+                localStorage.setItem('activeUserId', data.id_number);
+                await loadUser(data.id_number);
+
+            } catch (err) { 
+                showToast(err.message); 
+                btn.disabled = false; btn.innerText = "היכנס";
+            }
+        }
+
+        async function loadUser(userId) {
+            // טעינת משתמש וסינכרון דאשבורד
+            const { data, error } = await supabaseClient.from('users').select('*').eq('id_number', userId).single();
+            
+            if (error || !data) {
+                console.error("Load User Error:", error);
+                logout(); 
+                return;
+            }
+
+            currentUser = data;
+            document.getElementById('dash-username').innerText = currentUser.user_name;
+            
+            if (currentUser.id_number === ADMIN_ID || currentUser.is_admin) {
+                document.getElementById('admin-btn-card').classList.remove('hidden');
+            } else {
+                document.getElementById('admin-btn-card').classList.add('hidden');
+            }
+
+            updateGamesCount();
+            switchView('view-dashboard');
+        }
+
+        function logout() {
+            localStorage.removeItem('activeUserId');
+            currentUser = null;
+            switchView('view-welcome');
+        }
+
+        // --- 5. Profile ---
+        function loadProfileData() {
+            document.getElementById('prof-name').value = currentUser.user_name;
+            document.getElementById('prof-phone').value = currentUser.phone;
+            document.getElementById('prof-email').value = currentUser.email;
+            document.getElementById('prof-pass').value = currentUser.password;
+            switchView('view-profile');
+        }
+
+        async function updateProfile() {
+            const updates = {
+                user_name: document.getElementById('prof-name').value,
+                phone: document.getElementById('prof-phone').value,
+                email: document.getElementById('prof-email').value,
+                password: document.getElementById('prof-pass').value
+            };
+
+            const { error } = await supabaseClient.from('users').update(updates).eq('id_number', currentUser.id_number);
+            
+            if (!error) {
+                showToast("עודכן בהצלחה", true);
+                currentUser = { ...currentUser, ...updates };
+                document.getElementById('dash-username').innerText = currentUser.user_name;
+                switchView('view-dashboard');
+            } else { showToast("שגיאה בעדכון"); }
+        }
+
+        // --- 6. Games ---
+        async function updateGamesCount() {
+            const { count } = await supabaseClient.from('games').select('*', { count: 'exact', head: true }).eq('userId', currentUser.id_number);
+            document.getElementById('dash-games-count').innerText = count || 0;
+        }
+
+        async function createNewGame() {
+            const name = document.getElementById('new-game-name').value.trim();
+            if (!name) return showToast("הזן שם");
+
+            // בדיקת כפילות
+            const { data } = await supabaseClient.from('games').select('*').eq('userId', currentUser.id_number).eq('gameName', name);
+            if (data && data.length > 0) return showToast("כבר קיים משחק בשם זה");
+
+            const { error } = await supabaseClient.from('games').insert([{
+                userId: currentUser.id_number,
+                gameName: name,
+                createdAt: new Date().toISOString()
+            }]);
+
+            if (error) {
+                console.error(error);
+                return showToast("שגיאה ביצירת משחק");
+            }
+
+            showToast("נוצר!", true);
+            updateGamesCount();
+            switchView('view-dashboard');
+        }
+
+        async function loadMyGames() {
+            switchView('view-my-games');
+            const container = document.getElementById('my-games-list');
+            container.innerHTML = '<div class="loader"></div>';
+
+            const { data, error } = await supabaseClient.from('games').select('*').eq('userId', currentUser.id_number);
+            
+            if (error) {
+                console.error(error);
+                container.innerHTML = '<p style="color:red; text-align:center;">שגיאה בטעינת משחקים.</p>';
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                container.innerHTML = '<p style="text-align:center;">אין משחקים.</p>';
+                return;
+            }
+
+            let html = '';
+            data.forEach(g => {
+                html += `
+                    <div class="action-card">
+                        <h4>${g.gameName}</h4>
+                        <small>${new Date(g.createdAt).toLocaleDateString()}</small>
+                        <div style="margin-top:10px; display:flex; gap:5px;">
+                            <button class="btn btn-sm" onclick="openBuilder('${g.gameName}')">ערוך</button>
+                            <button class="btn btn-danger btn-sm" onclick="deleteGame('${g.id}', '${g.gameName}')">מחק</button>
+                        </div>
+                    </div>`;
+            });
+            container.innerHTML = html;
+        }
+
+        async function deleteGame(id, name) {
+            if(!confirm("למחוק?")) return;
+            // מחיקת שאלות
+            await supabaseClient.from('questions').delete().eq('user_id', currentUser.id_number).eq('game_name', name);
+            // מחיקת המשחק
+            await supabaseClient.from('games').delete().eq('id', id);
+            loadMyGames();
+            updateGamesCount();
+        }
+
+        // --- 7. Builder ---
+        async function openBuilder(gameName) {
+            currentGameName = gameName;
+            document.getElementById('builder-game-name').innerText = gameName;
+            switchView('view-game-builder');
+            loadQuestions();
+        }
+
+        async function loadQuestions() {
+            const list = document.getElementById('questions-list');
+            list.innerHTML = '<div class="loader"></div>';
+
+            const { data } = await supabaseClient.from('questions')
+                .select('*')
+                .eq('user_id', currentUser.id_number)
+                .eq('game_name', currentGameName);
+
+            document.getElementById('q-count').innerText = data ? data.length : 0;
+            
+            if (!data || data.length === 0) {
+                list.innerHTML = `<p style="text-align:center;">אין שאלות.</p>`;
+                return;
+            }
+
+            let html = '';
+            data.forEach(q => {
+                html += `
+                    <div class="q-card">
+                        <div><b>${q.question}</b></div>
+                        <button class="btn btn-danger btn-sm" onclick="deleteQuestion('${q.id}')"><i class="fas fa-trash"></i></button>
+                    </div>`;
+            });
+            list.innerHTML = html;
+        }
+
+        async function deleteQuestion(id) {
+            if(!confirm("למחוק?")) return;
+            await supabaseClient.from('questions').delete().eq('id', id);
+            loadQuestions();
+        }
+
+        function goToAddQuestion() {
+            document.getElementById('q-text').value = "";
+            document.getElementById('answers-container').innerHTML = "";
+            addAnswerField(); addAnswerField(); 
+            switchView('view-add-question');
+        }
+
+        function addAnswerField() {
+            const container = document.getElementById('answers-container');
+            const count = container.children.length + 1;
+            if (count > 5) return;
+            const div = document.createElement('div');
+            div.className = 'ans-row';
+            div.innerHTML = `<input type="radio" name="correct-ans" value="${count}" ${count===1 ? 'checked' : ''}>
+                <input type="text" class="ans-input" placeholder="תשובה ${count}">`;
+            container.appendChild(div);
+        }
+
+        async function saveQuestionToDB() {
+            const qText = document.getElementById('q-text').value.trim();
+            const ansInputs = document.querySelectorAll('.ans-input');
+            if (!qText || ansInputs.length < 2) return showToast("חסרים פרטים");
+
+            let radioIndex = 1;
+            document.querySelectorAll('input[name="correct-ans"]').forEach((r, idx) => { if (r.checked) radioIndex = idx + 1; });
+
+            const newQ = {
+                user_id: currentUser.id_number,
+                game_name: currentGameName,
+                question: qText,
+                type: "שאלה",
+                correct_ans: radioIndex,
+                created_at: new Date().toISOString()
+            };
+            
+            ansInputs.forEach((inp, idx) => {
+                newQ[`ans${idx+1}`] = inp.value;
+            });
+
+            const { error } = await supabaseClient.from('questions').insert([newQ]);
+            if (error) {
+                console.error(error);
+                return showToast("שגיאה בשמירה");
+            }
+            showToast("נשמר!", true);
+            switchView('view-game-builder');
+            loadQuestions();
+        }
+
+        // --- 8. Admin ---
+        async function loadAdminPanel() { switchView('view-admin'); renderAdminTable('users'); }
+
+        async function renderAdminTable(type) {
+            const tbody = document.getElementById('admin-tbody');
+            tbody.innerHTML = '<tr><td>טוען...</td></tr>';
+            
+            const { data, error } = await supabaseClient.from(type).select('*');
+            if (error) {
+                console.error(error);
+                tbody.innerHTML = '<tr><td style="color:red">שגיאה בטעינת נתונים (CORS/הרשאות?)</td></tr>';
+                return;
+            }
+            
+            let html = '';
+            if (type === 'users') {
+                data.forEach(u => {
+                    const isAdmin = u.is_admin;
+                    html += `<tr>
+                        <td>${u.user_name}</td><td>${u.id_number}</td>
+                        <td>${isAdmin ? 'מנהל' : 'משתמש'}</td>
+                        <td>
+                            <button class="btn btn-sm" onclick="openUserModal('${u.id_number}')">ערוך</button>
+                            <button class="btn btn-outline btn-sm" onclick="toggleAdmin('${u.id_number}', ${isAdmin})">הפוך למנהל</button>
+                        </td>
+                    </tr>`;
+                });
+            } else {
+                data.forEach(g => {
+                    html += `<tr><td>${g.gameName}</td><td>${g.userId}</td><td>${new Date(g.createdAt).toLocaleDateString()}</td></tr>`;
+                });
+            }
+            tbody.innerHTML = html;
+        }
+
+        async function toggleAdmin(id, current) {
+            await supabaseClient.from('users').update({ is_admin: !current }).eq('id_number', id);
+            renderAdminTable('users');
+        }
+
+        function openUserModal(id) { 
+            // Mock implementation for modal fill - would require fetching specific user or passing data
+            // For simplicity just showing modal
+            document.getElementById('admin-modal').classList.remove('hidden'); 
+        }
+        function closeAdminModal() { document.getElementById('admin-modal').classList.add('hidden'); }
+        async function saveUserFromAdmin() { /* Implement save logic */ closeAdminModal(); }
+
+        function createBubbles() { 
+            const c = document.getElementById('bubbles-container');
+            for(let i=0; i<15; i++){
+                const b = document.createElement('div');
+                b.className = 'bubble';
+                b.style.left = Math.random()*100 + '%';
+                b.style.animationDuration = Math.random()*10 + 10 + 's';
+                c.appendChild(b);
+            }
+        }
+
+    </script>
+</body>
+</html>
